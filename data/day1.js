@@ -610,6 +610,237 @@ window.DAYS[1] = {
             { term: "SecureString", plain: "A Parameter Store parameter type whose value is encrypted with KMS." },
             { term: "ACM", plain: "AWS Certificate Manager. Issues, stores, and renews SSL/TLS certificates for HTTPS." }
           ]
+        },
+        // Lesson 5 sources (checked 2026-12-13):
+        // sec-1:  https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html
+        //         https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html
+        //         https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html
+        // sec-2:  https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html
+        //         https://docs.aws.amazon.com/config/latest/developerguide/remediation.html
+        // sec-3:  https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html
+        // sec-4:  https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html
+        // sec-5:  https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html
+        // sec-6:  https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html
+        // sec-7:  https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html
+        // sec-8:  https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html
+        // sec-9:  https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html
+        // sec-10: https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html
+        //         https://docs.aws.amazon.com/waf/latest/developerguide/shield-chapter.html
+        //         https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html
+        //         https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-protected-resources.html
+        // sec-11: https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html
+        //         https://docs.aws.amazon.com/waf/latest/developerguide/fms-prereq.html
+        //         https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html
+        {
+          id: "d1-l5",
+          title: "Security services: which one do I need?",
+          story: "AWS has a security service for almost every question you can ask about your accounts. The exam gives you the question and expects you to pick the service, so each box below starts with the need, then names the service that answers it.",
+          analogy: "Think of a large office building: a visitor log, a building inspector, guards, a maintenance inspector, a records officer, a control room, a detective, a locksmith, a doorman, crowd barriers, and a head office that sends one rulebook to every branch.",
+          type: "linear",
+          nodes: [
+            {
+              id: "sec-1",
+              step: 1,
+              title: "Who did what: AWS CloudTrail",
+              plainAction: "Need to know who made a change? Look in CloudTrail.",
+              connectorLabel: "Next: what changed, and is it allowed",
+              connectorType: "neutral",
+              simple: "AWS CloudTrail records actions taken by a user, role, or AWS service as events, from the console, the CLI, the SDKs, and the APIs. It answers the question: who did what, and when?",
+              analogy: "The building's visitor log, which notes who opened which door and at what time.",
+              example: "In account 123456789012, IAM user ana-ops deletes security group sg-0abc1234, and CloudTrail event history shows the DeleteSecurityGroup call, who made it, and when.",
+              examTip: "Pick CloudTrail when a question asks who made an API call, who deleted or changed a resource, or for an audit trail of account activity.",
+              trap: "Do not expect S3 object reads such as GetObject in a trail by default; data events are off by default and cost extra.",
+              deeper: "Event history keeps the past 90 days of management events in each Region. For longer storage, create a trail that delivers events to an S3 bucket; one copy of management events has no CloudTrail charge, but S3 storage is charged. An organization trail logs the management account and every member account, and users in member accounts cannot change or delete it."
+            },
+            {
+              id: "sec-2",
+              step: 2,
+              title: "What changed, and is it allowed: AWS Config",
+              plainAction: "Need a history of settings, or a check that resources follow your rules? Use AWS Config.",
+              connectorLabel: "Next: active threats",
+              connectorType: "neutral",
+              simple: "AWS Config records the configuration of your AWS resources and how it changes over time. Config rules check those settings and mark any resource that breaks a rule as noncompliant.",
+              analogy: "A building inspector with a photo of every room after each change, plus a checklist that marks rooms that break the code.",
+              example: "Account 123456789012 runs a Config rule that checks S3 buckets for public read access, and bucket reports-prod is marked noncompliant after someone opens it to the public.",
+              examTip: "Pick Config when a question asks what a resource looked like at a past time, for a history of configuration changes, or whether resources meet a rule.",
+              trap: "Do not pick CloudTrail when the question asks whether resources meet a rule; CloudTrail logs calls but does not judge compliance.",
+              deeper: "Config can notify you when resources are created, changed, or deleted, and can show the IAM policy a user, group, or role had at any time Config was recording. A conformance pack bundles many rules so you deploy and monitor them as one unit. Config can fix noncompliant resources with Systems Manager Automation documents, either AWS-provided or your own."
+            },
+            {
+              id: "sec-3",
+              step: 3,
+              title: "Active threats: Amazon GuardDuty",
+              plainAction: "Need to spot attacks or compromised resources? Turn on GuardDuty.",
+              connectorLabel: "Next: software vulnerabilities",
+              connectorType: "warn",
+              simple: "Amazon GuardDuty is a threat detection service that keeps analyzing your logs for signs that a resource is under attack or already compromised. When it finds something, it creates a finding.",
+              analogy: "A security guard watching the CCTV feeds around the clock and calling out anything suspicious.",
+              example: "In account 123456789012, GuardDuty spots unusual network traffic from instance i-0abc1234 in its VPC flow logs, creates a finding, and an EventBridge rule sends the alert to the team.",
+              examTip: "Pick GuardDuty when a question asks for intelligent threat detection or finding malicious activity, with no extra logging to set up.",
+              trap: "Do not turn on VPC Flow Logs or create a trail just for GuardDuty; it reads its foundational data sources by itself once enabled.",
+              deeper: "Once enabled, GuardDuty reads CloudTrail management events, VPC flow logs from EC2 instances, and DNS logs, and you do not need to enable anything else. AWS recommends managing many accounts through AWS Organizations, and findings from all accounts show on one dashboard. GuardDuty creates an event when a finding changes, so you can send findings to EventBridge for alerts or automatic responses."
+            },
+            {
+              id: "sec-4",
+              step: 4,
+              title: "Software vulnerabilities: Amazon Inspector",
+              plainAction: "Need to find unpatched software? Let Inspector scan it.",
+              connectorLabel: "Next: sensitive data in S3",
+              connectorType: "neutral",
+              simple: "Amazon Inspector scans EC2 instances, container images in Amazon ECR, and Lambda functions for known software vulnerabilities and unintended network exposure.",
+              analogy: "A maintenance inspector who checks every lock and window for known defects, and comes back whenever something new is fitted.",
+              example: "A new CVE is published for a library installed on instance i-0abc1234 in account 123456789012, so Inspector rescans the instance and creates a finding.",
+              examTip: "Pick Inspector when a question mentions CVEs, unpatched packages, or vulnerability scanning of EC2, ECR images, or Lambda.",
+              trap: "Do not pick GuardDuty for software vulnerabilities; GuardDuty looks for threats in logs, while Inspector checks the installed software.",
+              deeper: "You do not schedule Inspector scans; it discovers eligible resources and scans them automatically. It rescans when something changes, such as a new package or patch on an EC2 instance, or a newly published CVE (common vulnerabilities and exposures entry) that affects the resource. Each issue becomes a finding with details of the problem."
+            },
+            {
+              id: "sec-5",
+              step: 5,
+              title: "Sensitive data in S3: Amazon Macie",
+              plainAction: "Need to find personal data sitting in S3? Run Macie.",
+              connectorLabel: "Next: one place for all findings",
+              connectorType: "neutral",
+              simple: "Amazon Macie finds sensitive data, such as personally identifiable information (PII), in objects in your S3 buckets, using machine learning and pattern matching.",
+              analogy: "A records officer who leafs through the filing room looking for papers with ID numbers or bank details left in the wrong drawer.",
+              example: "Macie analyzes bucket customer-uploads in account 123456789012 and creates a finding for a CSV file that holds names and credit card numbers.",
+              examTip: "Pick Macie when a question mentions finding PII, financial data, or other sensitive data in S3.",
+              trap: "Do not pick Macie to scan an RDS database or EC2 disks; Macie analyzes objects in S3 buckets.",
+              deeper: "Automated sensitive data discovery samples representative objects from your buckets, so you see where sensitive data may be without scanning everything. Macie also keeps an inventory of your S3 general purpose buckets and creates a policy finding when a bucket's security changes, for example when it becomes publicly accessible. Its managed data identifiers cover PII, financial information, and credentials for many countries."
+            },
+            {
+              id: "sec-6",
+              step: 6,
+              title: "One place for all findings: AWS Security Hub",
+              plainAction: "Need one view of every security finding? Use Security Hub.",
+              connectorLabel: "Next: investigating a finding",
+              connectorType: "ok",
+              simple: "AWS Security Hub collects findings from GuardDuty, Inspector, Macie, and partner products into one view. It also checks your accounts against security standards and best practices.",
+              analogy: "The control room, with one wall of screens showing alerts from every guard and inspector in the building.",
+              example: "Security Hub in account 123456789012 lists a GuardDuty finding, an Inspector CVE finding, and a failed best-practice check on bucket reports-prod in one place.",
+              examTip: "Pick Security Hub when a question asks for one place to see findings from several security services, or to check accounts against standards such as CIS or PCI DSS.",
+              trap: "Do not forget AWS Config; Security Hub needs Config enabled and recording to produce most of its control checks.",
+              deeper: "Security Hub turns findings from different services into one standard format. It supports the AWS Foundational Security Best Practices standard plus CIS, PCI DSS, and NIST. AWS documentation now names this service AWS Security Hub CSPM (Cloud Security Posture Management), while most practice questions still call it Security Hub."
+            },
+            {
+              id: "sec-7",
+              step: 7,
+              title: "Investigating a finding: Amazon Detective",
+              plainAction: "Need the root cause behind a finding? Investigate it in Detective.",
+              connectorLabel: "Next: access shared outside",
+              connectorType: "neutral",
+              simple: "Amazon Detective helps you investigate a security finding and find its root cause. It links CloudTrail events, VPC flow logs, and GuardDuty findings into a behavior graph.",
+              analogy: "The detective who arrives after the guard raises the alarm and pins every clue on a board with string to see how they connect.",
+              example: "After a GuardDuty finding about role app-s3-writer in account 123456789012, an analyst opens it in Detective to see which IP addresses and API calls the role used.",
+              examTip: "Pick Detective when a question asks to investigate a finding or find its root cause, not to detect the threat.",
+              trap: "Do not pick Detective to detect threats; GuardDuty detects them, and Detective helps you investigate what it found.",
+              deeper: "Detective automatically pulls time-based events such as login attempts, API calls, and network traffic from CloudTrail and VPC flow logs, and takes in GuardDuty findings. An administrator account can invite member accounts to add their data to its behavior graph. From a GuardDuty finding you can move straight into Detective to investigate."
+            },
+            {
+              id: "sec-8",
+              step: 8,
+              title: "Access shared outside: IAM Access Analyzer",
+              plainAction: "Need to know what is shared outside your account or organization? Ask IAM Access Analyzer.",
+              connectorLabel: "Next: web attacks",
+              connectorType: "warn",
+              simple: "IAM Access Analyzer reads the resource-based policies on things like S3 buckets, KMS keys, and IAM roles. It reports any that give access to someone outside your account or organization.",
+              analogy: "A locksmith who checks the guest list on every door and points out any key handed to someone outside the company.",
+              example: "An analyzer whose zone of trust is organization o-a1b2c3d4e5 reports that bucket reports-prod has a bucket policy allowing account 444455556666, which is outside the organization.",
+              examTip: "Pick IAM Access Analyzer when a question asks which resources are shared with external accounts or the public.",
+              trap: "Do not expect one analyzer to cover every Region; for external access it checks only resources in the Region where it is enabled.",
+              deeper: "The account or organization you choose is the analyzer's zone of trust, and access from outside it creates a finding. Access Analyzer also reports unused access, such as unused roles, access keys, and passwords, and it can validate policies against IAM grammar and best practices. It covers S3 buckets, IAM roles, KMS keys, Lambda functions, SQS queues, Secrets Manager secrets, and more."
+            },
+            {
+              id: "sec-9",
+              step: 9,
+              title: "Web attacks: AWS WAF",
+              plainAction: "Need to block SQL injection or cross-site scripting? Put AWS WAF in front of the app.",
+              connectorLabel: "Next: DDoS attacks",
+              connectorType: "ok",
+              simple: "AWS WAF is a web application firewall that checks web requests and blocks harmful ones, such as SQL injection or cross-site scripting.",
+              analogy: "A doorman who reads every visitor's request and turns away anyone carrying a known trick or knocking far too often.",
+              example: "A web ACL on the Application Load Balancer for shop.example.com blocks requests containing SQL injection and blocks any client that goes over a set request rate.",
+              examTip: "Pick WAF when a question mentions SQL injection, cross-site scripting, or blocking or rate limiting web requests at layer 7.",
+              trap: "Do not attach WAF to a Network Load Balancer or an EC2 instance; it protects resources such as CloudFront, Application Load Balancers, API Gateway, AppSync, and Cognito user pools.",
+              deeper: "You group rules in a web ACL (web access control list) and attach it to a supported resource. Rules can block or count requests that match conditions, and can also act on sources that send more than a set number of requests in one or five minutes. Supported resources also include App Runner services, Verified Access instances, and Amplify apps."
+            },
+            {
+              id: "sec-10",
+              step: 10,
+              title: "DDoS attacks: AWS Shield",
+              plainAction: "Need DDoS protection? Shield Standard is already on; add Shield Advanced for more.",
+              connectorLabel: "Next: rules across many accounts",
+              connectorType: "warn",
+              simple: "AWS Shield protects against DDoS (distributed denial of service) attacks. Shield Standard protects everyone automatically at no extra charge, and Shield Advanced is a paid subscription with more protection and support.",
+              analogy: "Shield Standard is the crowd barrier every building gets; Shield Advanced is a hired response team that also helps pay for the damage.",
+              example: "A game company in account 123456789012 subscribes to Shield Advanced and adds protection to its CloudFront distribution and Route 53 hosted zone before a big launch.",
+              examTip: "Pick Shield Advanced when a question needs help from the Shield Response Team (SRT) during an attack or protection against bill spikes caused by an attack.",
+              trap: "Do not pay for Shield Advanced just to stop SYN floods or UDP reflection attacks; Shield Standard already protects against those automatically.",
+              deeper: "Shield Advanced protects only resources you add: CloudFront distributions, Route 53 hosted zones, Global Accelerator standard accelerators, Elastic IP addresses, and Application and Classic Load Balancers. Using the SRT also needs the Business or Enterprise Support plan, and cost protection comes as Shield Advanced service credits. The subscription covers standard WAF use on protected resources, and Shield Advanced can add WAF rate limiting automatically during a layer 7 attack."
+            },
+            {
+              id: "sec-11",
+              step: 11,
+              title: "Rules across many accounts: AWS Firewall Manager",
+              plainAction: "Need the same firewall rules in every account? Set them once in Firewall Manager.",
+              connectorLabel: "End of lesson",
+              connectorType: "ok",
+              simple: "AWS Firewall Manager lets you set up WAF rules, Shield Advanced, security groups, network ACLs, Network Firewall, and DNS Firewall once and apply them across the accounts in AWS Organizations.",
+              analogy: "Head office sending one security rulebook to every branch, and to each new branch the day it opens.",
+              example: "The Firewall Manager administrator account in organization o-a1b2c3d4e5 sets a policy that puts one WAF web ACL on every CloudFront distribution in every member account.",
+              examTip: "Pick Firewall Manager when a question asks to apply WAF or firewall rules across many accounts, including accounts added later, from one place.",
+              trap: "Do not try Firewall Manager without its setup; it needs AWS Organizations, a Firewall Manager administrator account, and AWS Config enabled.",
+              deeper: "Once you set a policy, Firewall Manager applies it automatically to new accounts and resources in scope, chosen by account, resource type, or tag. It can subscribe all member accounts to Shield Advanced and gives central monitoring of DDoS attacks. Firewall Manager policies for Shield Advanced come at no extra charge for Shield Advanced customers."
+            }
+          ],
+          presets: [],
+          pickXoverY: [
+            {
+              need: "Find out which IAM user deleted a security group yesterday",
+              pick: "AWS CloudTrail",
+              why: "CloudTrail records each API call with the user or role that made it; Config records resource settings and checks them against rules."
+            },
+            {
+              need: "Find unpatched packages with known CVEs on EC2 instances and ECR images",
+              pick: "Amazon Inspector",
+              why: "Inspector scans software for known vulnerabilities, while GuardDuty looks for threats in logs."
+            },
+            {
+              need: "See findings from GuardDuty, Inspector, and Macie in one place",
+              pick: "AWS Security Hub",
+              why: "Security Hub collects and normalizes findings from these services; Detective is for investigating one finding in depth."
+            },
+            {
+              need: "Block SQL injection on a public Application Load Balancer",
+              pick: "AWS WAF",
+              why: "WAF inspects web requests at layer 7; Shield is built for DDoS attacks, not request content."
+            }
+          ],
+          glossary: [
+            { term: "CloudTrail", plain: "AWS service that records actions by users, roles, and AWS services as events." },
+            { term: "management event", plain: "A CloudTrail event for an action that manages a resource, such as creating or deleting it. Event history keeps 90 days of them." },
+            { term: "data event", plain: "A CloudTrail event for work done inside a resource, such as reading an S3 object. Off by default and charged extra." },
+            { term: "trail", plain: "A CloudTrail setup that delivers events to an S3 bucket so you can keep them longer." },
+            { term: "AWS Config", plain: "AWS service that records resource configurations over time and checks them against rules." },
+            { term: "Config rule", plain: "A check that AWS Config runs on resource settings, marking resources that break it as noncompliant." },
+            { term: "conformance pack", plain: "A bundle of Config rules deployed and monitored as one unit." },
+            { term: "GuardDuty", plain: "AWS threat detection service that analyzes CloudTrail, VPC flow logs, and DNS logs for signs of attack." },
+            { term: "finding", plain: "A report a security service creates when it detects a problem." },
+            { term: "Amazon Inspector", plain: "AWS service that scans EC2, ECR images, and Lambda for software vulnerabilities and network exposure." },
+            { term: "CVE", plain: "Common vulnerabilities and exposures. A public list of known software security flaws, each with its own ID." },
+            { term: "Macie", plain: "AWS service that finds sensitive data such as PII in S3 objects." },
+            { term: "PII", plain: "Personally identifiable information. Data that identifies a person, such as a name with an ID number." },
+            { term: "Security Hub", plain: "AWS service that gathers security findings into one view and checks accounts against standards. The docs now call it Security Hub CSPM." },
+            { term: "Detective", plain: "AWS service for investigating findings and finding their root cause." },
+            { term: "behavior graph", plain: "Detective's linked set of data from CloudTrail, VPC flow logs, and GuardDuty findings across one or more accounts." },
+            { term: "IAM Access Analyzer", plain: "IAM feature that finds resources shared outside your account or organization, and unused access." },
+            { term: "zone of trust", plain: "The account or organization an Access Analyzer treats as trusted. Access from outside it is reported." },
+            { term: "AWS WAF", plain: "Web application firewall. Blocks harmful web requests such as SQL injection and cross-site scripting." },
+            { term: "web ACL", plain: "Web access control list. The set of WAF rules you attach to a resource such as CloudFront or an Application Load Balancer." },
+            { term: "DDoS", plain: "Distributed denial of service. An attack that floods a target with traffic so real users cannot get through." },
+            { term: "Shield Advanced", plain: "Paid AWS Shield subscription with extra DDoS protection, SRT support, and cost protection." },
+            { term: "Firewall Manager", plain: "AWS service that applies WAF, Shield Advanced, and firewall rules across the accounts in an organization." }
+          ]
         }
       ],
       compare: [
@@ -685,6 +916,51 @@ window.DAYS[1] = {
             {
               name: "AWS managed key",
               whyWrong: "An AWS service creates and uses AWS managed keys for you, and you cannot change them."
+            }
+          ]
+        },
+        {
+          need: "Find out who changed a resource, versus whether the resource now meets your rules",
+          pick: "CloudTrail for who, AWS Config for whether",
+          why: "CloudTrail records each API call and who made it; Config records resource settings over time and marks resources that break a rule.",
+          wrongOptions: [
+            {
+              name: "Only CloudTrail for both",
+              whyWrong: "CloudTrail logs calls but does not judge whether a resource meets a rule."
+            },
+            {
+              name: "Only GuardDuty for both",
+              whyWrong: "GuardDuty looks for threats in logs; it neither audits who changed a resource nor checks rules."
+            }
+          ]
+        },
+        {
+          need: "Pick the right scanner: threats in logs, flaws in software, or sensitive data in S3",
+          pick: "GuardDuty, Inspector, Macie",
+          why: "GuardDuty finds threats in CloudTrail, VPC flow, and DNS logs; Inspector finds software vulnerabilities in EC2, ECR, and Lambda; Macie finds sensitive data in S3.",
+          wrongOptions: [
+            {
+              name: "Inspector for everything",
+              whyWrong: "Inspector checks software and network exposure; it does not read logs for attacks or look inside S3 objects."
+            },
+            {
+              name: "Detective to detect threats",
+              whyWrong: "Detective investigates findings after they exist; GuardDuty is the one that detects."
+            }
+          ]
+        },
+        {
+          need: "Stop SQL injection on a website, and survive a large DDoS flood with AWS experts on call",
+          pick: "AWS WAF plus Shield Advanced",
+          why: "WAF blocks harmful requests at layer 7; Shield Advanced adds DDoS protection, Shield Response Team support, and cost protection.",
+          wrongOptions: [
+            {
+              name: "Shield Standard only",
+              whyWrong: "Shield Standard covers common network floods automatically, but it does not read requests for SQL injection or give SRT support."
+            },
+            {
+              name: "Security groups only",
+              whyWrong: "Security groups filter traffic by port and address; they do not inspect web request content."
             }
           ]
         }
@@ -1221,6 +1497,230 @@ window.DAYS[1] = {
             }
           ],
           takeaway: "Use Parameter Store for low-cost settings and Secrets Manager when secrets need rotation."
+        },
+        {
+          id: "q-d1-l5-1",
+          lessonId: "d1-l5",
+          scenario: "Yesterday someone deleted a bucket policy in account 123456789012. The security lead wants to know which IAM user did it. Where should they look?",
+          options: [
+            {
+              text: "AWS Config resource configuration history",
+              correct: false,
+              why: "Config shows how the bucket policy changed over time; the record of who made the API call comes from CloudTrail."
+            },
+            {
+              text: "AWS CloudTrail event history",
+              correct: true,
+              why: "CloudTrail records each action with the user or role that made it, and event history keeps 90 days of management events."
+            },
+            {
+              text: "Amazon GuardDuty findings for the account",
+              correct: false,
+              why: "GuardDuty reports likely threats; it is not an audit log of who changed what."
+            },
+            {
+              text: "Amazon Macie findings for the bucket",
+              correct: false,
+              why: "Macie looks for sensitive data and bucket security issues, not for who called an API."
+            }
+          ],
+          takeaway: "Who did what points to CloudTrail."
+        },
+        {
+          id: "q-d1-l5-2",
+          lessonId: "d1-l5",
+          scenario: "A company must check all the time that every EBS volume in account 123456789012 is encrypted, and see which volumes are not. Which service fits?",
+          options: [
+            {
+              text: "AWS CloudTrail with a multi-Region trail",
+              correct: false,
+              why: "CloudTrail logs API calls, but it does not judge whether resources meet a rule."
+            },
+            {
+              text: "Amazon Inspector scans of the volumes",
+              correct: false,
+              why: "Inspector looks for software vulnerabilities and network exposure, not encryption settings."
+            },
+            {
+              text: "Amazon Detective behavior graph",
+              correct: false,
+              why: "Detective helps investigate findings; it does not check resource settings against rules."
+            },
+            {
+              text: "AWS Config rules on the volumes",
+              correct: true,
+              why: "Config rules check resource settings as they change and mark resources that break the rule as noncompliant."
+            }
+          ],
+          takeaway: "Is this resource set up the way our rules say? That is AWS Config."
+        },
+        {
+          id: "q-d1-l5-3",
+          lessonId: "d1-l5",
+          scenario: "A team wants AWS to watch for signs of attack using CloudTrail, VPC flow, and DNS logs, without setting up any of those logs themselves. What should they turn on?",
+          options: [
+            {
+              text: "Amazon GuardDuty",
+              correct: true,
+              why: "GuardDuty reads these foundational data sources by itself once enabled and creates findings for likely threats."
+            },
+            {
+              text: "Amazon Inspector",
+              correct: false,
+              why: "Inspector scans installed software for vulnerabilities; it does not analyze logs for attacks."
+            },
+            {
+              text: "Amazon Detective",
+              correct: false,
+              why: "Detective helps investigate findings after they are raised; GuardDuty does the detecting."
+            },
+            {
+              text: "AWS Security Hub",
+              correct: false,
+              why: "Security Hub collects findings from services like GuardDuty; it does not read these logs itself to detect threats."
+            }
+          ],
+          takeaway: "Threat detection from logs, with nothing extra to enable, is GuardDuty."
+        },
+        {
+          id: "q-d1-l5-4",
+          lessonId: "d1-l5",
+          scenario: "A new CVE affects a library used on 40 EC2 instances and in several container images in Amazon ECR. Which service finds the affected resources automatically?",
+          options: [
+            {
+              text: "Amazon GuardDuty findings",
+              correct: false,
+              why: "GuardDuty looks for threats in activity and logs, not for known flaws in installed software."
+            },
+            {
+              text: "AWS Config with conformance packs",
+              correct: false,
+              why: "Config checks resource settings against rules, not the software packages inside instances and images."
+            },
+            {
+              text: "Amazon Inspector",
+              correct: true,
+              why: "Inspector scans EC2 instances and ECR images and rescans when a new CVE affecting them is published."
+            },
+            {
+              text: "Amazon Macie automated discovery",
+              correct: false,
+              why: "Macie looks for sensitive data in S3, not software vulnerabilities."
+            }
+          ],
+          takeaway: "CVEs and unpatched software point to Amazon Inspector."
+        },
+        {
+          id: "q-d1-l5-5",
+          lessonId: "d1-l5",
+          scenario: "Customers upload files to S3 bucket customer-uploads. Compliance wants to know whether any files contain passport numbers or credit card numbers. What should the team use?",
+          options: [
+            {
+              text: "IAM Access Analyzer for S3",
+              correct: false,
+              why: "Access Analyzer reports who outside your trust zone can reach the bucket, not what the files contain."
+            },
+            {
+              text: "Amazon Macie",
+              correct: true,
+              why: "Macie uses machine learning and pattern matching to find sensitive data such as PII and financial data in S3 objects."
+            },
+            {
+              text: "Amazon Inspector",
+              correct: false,
+              why: "Inspector scans EC2, ECR images, and Lambda for software flaws, not S3 file contents."
+            },
+            {
+              text: "AWS CloudTrail data events",
+              correct: false,
+              why: "Data events record who read or wrote objects, not what personal data is inside them."
+            }
+          ],
+          takeaway: "Sensitive data or PII in S3 points to Macie."
+        },
+        {
+          id: "q-d1-l5-6",
+          lessonId: "d1-l5",
+          scenario: "A public Application Load Balancer for shop.example.com keeps receiving requests with SQL injection in the query string. What blocks these requests?",
+          options: [
+            {
+              text: "AWS Shield Standard",
+              correct: false,
+              why: "Shield Standard protects against common network-level DDoS floods; it does not inspect requests for SQL injection."
+            },
+            {
+              text: "A security group rule on the load balancer",
+              correct: false,
+              why: "Security groups filter by port and address and cannot read what a web request contains."
+            },
+            {
+              text: "An AWS WAF web ACL on the load balancer",
+              correct: true,
+              why: "WAF inspects web requests and has rules that block SQL injection, and it supports Application Load Balancers."
+            },
+            {
+              text: "Amazon GuardDuty with an EventBridge rule",
+              correct: false,
+              why: "GuardDuty detects threats in logs; it does not sit in front of the load balancer to block requests."
+            }
+          ],
+          takeaway: "SQL injection and cross-site scripting point to AWS WAF."
+        },
+        {
+          id: "q-d1-l5-7",
+          lessonId: "d1-l5",
+          scenario: "A gaming company expects large DDoS attacks at launch. It wants AWS DDoS experts to call during an attack and protection against bill spikes the attack causes. What should it add?",
+          options: [
+            {
+              text: "AWS Shield Advanced",
+              correct: true,
+              why: "Shield Advanced gives access to the Shield Response Team and cost protection through service credits."
+            },
+            {
+              text: "AWS Shield Standard",
+              correct: false,
+              why: "Shield Standard is automatic and free, but it includes no response team or cost protection."
+            },
+            {
+              text: "AWS WAF rate limiting rules",
+              correct: false,
+              why: "Rate limiting rules slow busy clients at layer 7, but they bring no response team or cost protection."
+            },
+            {
+              text: "AWS Firewall Manager",
+              correct: false,
+              why: "Firewall Manager applies protections across accounts; the response team and cost protection come from Shield Advanced."
+            }
+          ],
+          takeaway: "DDoS experts on call and cost protection point to Shield Advanced."
+        },
+        {
+          id: "q-d1-l5-8",
+          lessonId: "d1-l5",
+          scenario: "Organization o-a1b2c3d4e5 wants a list of S3 buckets, KMS keys, and IAM roles whose policies let accounts outside the organization in. Which service gives this?",
+          options: [
+            {
+              text: "Amazon Macie bucket inventory",
+              correct: false,
+              why: "Macie focuses on sensitive data and S3 bucket security; it does not check KMS key or IAM role policies."
+            },
+            {
+              text: "AWS CloudTrail organization trail",
+              correct: false,
+              why: "A trail records calls that were made; it does not read policies to show who could get access."
+            },
+            {
+              text: "Amazon Detective behavior graph",
+              correct: false,
+              why: "Detective investigates findings; it does not analyze resource policies for outside access."
+            },
+            {
+              text: "IAM Access Analyzer with the organization as its zone of trust",
+              correct: true,
+              why: "Access Analyzer reads resource-based policies and creates a finding for each resource shared outside the zone of trust."
+            }
+          ],
+          takeaway: "Resources shared outside your account or organization point to IAM Access Analyzer."
         }
       ]
 };

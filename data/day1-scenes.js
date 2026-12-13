@@ -465,6 +465,240 @@ Object.assign(window.SCENES, {
       { link: "l2", dir: 1, kind: "req", text: "Another visitor reaches the load balancer in ap-southeast-1." },
       { link: "l2", dir: -1, kind: "reply", text: "It uses a separate certificate from its own Region." }
     ]
+  },
+  // ---------------------------------------------------------------- Lesson 5
+  "sec-1": {
+    title: "CloudTrail records who called the API",
+    source: "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
+    h: 240,
+    nodes: [
+      { id: "ana", icon: "user", label: "ana-ops", sub: "IAM user", x: 55, y: 60 },
+      { id: "api", icon: "console", tone: "aws", label: "AWS API", sub: "DeleteSecurityGroup", x: 180, y: 60 },
+      { id: "ct", icon: "logs", tone: "aws", label: "CloudTrail", sub: "event history", x: 305, y: 60 },
+      { id: "s3", icon: "bucket", tone: "aws", label: "Trail bucket", sub: "S3", x: 305, y: 180 }
+    ],
+    links: [
+      { id: "l1", from: "ana", to: "api" },
+      { id: "l2", from: "api", to: "ct" },
+      { id: "l3", from: "ct", to: "s3" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "Ana deletes security group sg-0abc1234." },
+      { link: "l2", dir: 1, kind: "req", text: "CloudTrail records the call as an event: who made it, what it was, and when." },
+      { link: "l3", dir: 1, kind: "req", text: "A trail also sends the event to an S3 bucket, so it is kept past 90 days." }
+    ]
+  },
+  "sec-2": {
+    title: "Config records the change and checks the rule",
+    source: "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
+    h: 150,
+    nodes: [
+      { id: "b", icon: "bucket", tone: "aws", label: "reports-prod", sub: "S3 bucket", x: 55, y: 60 },
+      { id: "cfg", icon: "policy", tone: "aws", label: "AWS Config", sub: "no public read rule", x: 180, y: 60 },
+      { id: "team", icon: "user", label: "Security team", sub: "", x: 305, y: 60 }
+    ],
+    links: [
+      { id: "l1", from: "b", to: "cfg", gate: "Config rule" },
+      { id: "l2", from: "cfg", to: "team" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", stop: "gate", gate: "check", text: "Someone opens reports-prod to the public, and Config records the new settings." },
+      { link: "l1", dir: 1, kind: "req", stop: "gate", gate: "deny", text: "The rule check fails, so the bucket is marked noncompliant." },
+      { link: "l2", dir: 1, kind: "req", text: "Config notifies the security team." }
+    ]
+  },
+  "sec-3": {
+    title: "GuardDuty reads the logs by itself",
+    source: "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+    h: 240,
+    nodes: [
+      { id: "ct", icon: "logs", label: "CloudTrail", sub: "management events", x: 55, y: 40 },
+      { id: "flow", icon: "logs", label: "VPC flow logs", sub: "i-0abc1234", x: 55, y: 120 },
+      { id: "dns", icon: "logs", label: "DNS logs", sub: "", x: 55, y: 200 },
+      { id: "gd", icon: "shield", tone: "aws", label: "GuardDuty", sub: "threat detection", x: 190, y: 120 },
+      { id: "alert", icon: "info", label: "Alert", sub: "via EventBridge", x: 310, y: 120 }
+    ],
+    links: [
+      { id: "l1", from: "ct", to: "gd" },
+      { id: "l2", from: "flow", to: "gd" },
+      { id: "l3", from: "dns", to: "gd" },
+      { id: "l4", from: "gd", to: "alert" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "GuardDuty reads CloudTrail management events, with no trail to set up." },
+      { link: "l2", dir: 1, kind: "req", text: "It reads VPC flow logs from EC2 instances too." },
+      { link: "l3", dir: 1, kind: "req", text: "And DNS logs. Nothing else has to be turned on." },
+      { link: "l4", dir: 1, kind: "deny", text: "Unusual traffic from i-0abc1234 becomes a finding, and the alert goes out." }
+    ]
+  },
+  "sec-4": {
+    title: "Inspector scans software on its own",
+    source: "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+    h: 240,
+    nodes: [
+      { id: "insp", icon: "shield", tone: "aws", label: "Amazon Inspector", sub: "", x: 180, y: 50 },
+      { id: "ec2", icon: "server", tone: "aws", label: "EC2 instance", sub: "i-0abc1234", x: 55, y: 180 },
+      { id: "ecr", icon: "account", tone: "aws", label: "ECR image", sub: "container", x: 180, y: 180 },
+      { id: "fn", icon: "cloud", tone: "aws", label: "Lambda", sub: "function", x: 305, y: 180 }
+    ],
+    links: [
+      { id: "l1", from: "insp", to: "ec2" },
+      { id: "l2", from: "insp", to: "ecr" },
+      { id: "l3", from: "insp", to: "fn" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "Inspector finds instance i-0abc1234 by itself and scans its packages." },
+      { link: "l1", dir: -1, kind: "deny", text: "A new CVE matches an installed library, so Inspector creates a finding." },
+      { link: "l2", dir: 1, kind: "req", text: "It scans container images in Amazon ECR as well." },
+      { link: "l3", dir: 1, kind: "req", text: "And Lambda functions, with no scan schedule to set." }
+    ]
+  },
+  "sec-5": {
+    title: "Macie looks inside S3 objects",
+    source: "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+    h: 150,
+    nodes: [
+      { id: "b", icon: "bucket", tone: "aws", label: "customer-uploads", sub: "S3 bucket", x: 55, y: 60 },
+      { id: "macie", icon: "info", tone: "aws", label: "Amazon Macie", sub: "", x: 180, y: 60 },
+      { id: "team", icon: "user", label: "Compliance team", sub: "", x: 305, y: 60 }
+    ],
+    links: [
+      { id: "l1", from: "macie", to: "b" },
+      { id: "l2", from: "macie", to: "team" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "Macie picks sample objects from customer-uploads and reads them." },
+      { link: "l1", dir: -1, kind: "reply", text: "One CSV file holds names and credit card numbers." },
+      { link: "l2", dir: 1, kind: "deny", text: "Macie creates a sensitive data finding for the team." }
+    ]
+  },
+  "sec-6": {
+    title: "Security Hub gathers the findings",
+    source: "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
+    h: 240,
+    nodes: [
+      { id: "gd", icon: "shield", tone: "aws", label: "GuardDuty", sub: "", x: 55, y: 40 },
+      { id: "insp", icon: "shield", tone: "aws", label: "Inspector", sub: "", x: 55, y: 120 },
+      { id: "macie", icon: "info", tone: "aws", label: "Macie", sub: "", x: 55, y: 200 },
+      { id: "sh", icon: "console", tone: "aws", label: "Security Hub", sub: "one view", x: 190, y: 120 },
+      { id: "team", icon: "user", label: "Security team", sub: "", x: 310, y: 120 }
+    ],
+    links: [
+      { id: "l1", from: "gd", to: "sh" },
+      { id: "l2", from: "insp", to: "sh" },
+      { id: "l3", from: "macie", to: "sh" },
+      { id: "l4", from: "team", to: "sh" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "GuardDuty sends its findings to Security Hub." },
+      { link: "l2", dir: 1, kind: "req", text: "So does Inspector." },
+      { link: "l3", dir: 1, kind: "req", text: "And Macie. Security Hub puts them all in one format." },
+      { link: "l4", dir: 1, kind: "req", text: "The team opens Security Hub instead of three consoles." },
+      { link: "l4", dir: -1, kind: "reply", text: "One list shows every finding, plus the results of the best-practice checks." }
+    ]
+  },
+  "sec-7": {
+    title: "Detective connects the clues",
+    source: "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
+    h: 240,
+    nodes: [
+      { id: "gd", icon: "shield", tone: "aws", label: "GuardDuty", sub: "finding", x: 55, y: 60 },
+      { id: "det", icon: "org", tone: "aws", label: "Detective", sub: "behavior graph", x: 180, y: 60 },
+      { id: "an", icon: "user", label: "Analyst", sub: "", x: 305, y: 60 },
+      { id: "logs", icon: "logs", label: "CloudTrail and flow logs", sub: "", x: 180, y: 180 }
+    ],
+    links: [
+      { id: "l1", from: "gd", to: "det" },
+      { id: "l2", from: "logs", to: "det" },
+      { id: "l3", from: "an", to: "det" }
+    ],
+    steps: [
+      { link: "l2", dir: 1, kind: "req", text: "Detective keeps pulling API calls and network traffic from the logs." },
+      { link: "l1", dir: 1, kind: "req", text: "A GuardDuty finding about role app-s3-writer arrives." },
+      { link: "l3", dir: 1, kind: "req", text: "The analyst opens the finding in Detective." },
+      { link: "l3", dir: -1, kind: "reply", text: "The graph shows which IP addresses and API calls the role used, pointing to the root cause." }
+    ]
+  },
+  "sec-8": {
+    title: "Access Analyzer spots access from outside",
+    source: "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+    h: 240,
+    groups: [{ label: "Zone of trust: o-a1b2c3d4e5", x: 6, y: 22, w: 190, h: 208 }],
+    nodes: [
+      { id: "b", icon: "bucket", tone: "aws", label: "reports-prod", sub: "bucket policy", x: 100, y: 70 },
+      { id: "aa", icon: "policy", tone: "aws", label: "Access Analyzer", sub: "", x: 100, y: 180 },
+      { id: "ext", icon: "account", label: "444455556666", sub: "outside account", x: 300, y: 70 }
+    ],
+    links: [
+      { id: "l1", from: "ext", to: "b", gate: "Bucket policy" },
+      { id: "l2", from: "aa", to: "b" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", gate: "pass", text: "The bucket policy lets account 444455556666, outside the organization, read reports-prod." },
+      { link: "l2", dir: 1, kind: "req", text: "Access Analyzer reads the bucket policy." },
+      { link: "l2", dir: -1, kind: "deny", text: "It sees access from outside the zone of trust and creates a finding." }
+    ]
+  },
+  "sec-9": {
+    title: "WAF checks each web request",
+    source: "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+    h: 240,
+    nodes: [
+      { id: "bad", icon: "unknown", label: "Attacker", sub: "SQL injection", x: 55, y: 55 },
+      { id: "good", icon: "user", label: "Visitor", sub: "shop.example.com", x: 55, y: 185 },
+      { id: "alb", icon: "lb", tone: "aws", label: "Load balancer", sub: "Application", x: 305, y: 120 }
+    ],
+    links: [
+      { id: "l1", from: "bad", to: "alb", gate: "WAF web ACL" },
+      { id: "l2", from: "good", to: "alb", gate: "WAF web ACL" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", stop: "gate", gate: "deny", text: "This request hides SQL code in its query string." },
+      { link: "l1", dir: -1, kind: "deny", start: "gate", text: "The web ACL blocks it, so it never reaches the app." },
+      { link: "l2", dir: 1, kind: "req", gate: "pass", text: "A normal visitor's request passes every rule." },
+      { link: "l2", dir: -1, kind: "reply", text: "The page loads as usual." }
+    ]
+  },
+  "sec-10": {
+    title: "Shield absorbs a DDoS flood",
+    source: "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html",
+    h: 240,
+    nodes: [
+      { id: "bots", icon: "unknown", label: "DDoS traffic", sub: "SYN flood", x: 55, y: 55 },
+      { id: "good", icon: "user", label: "Players", sub: "", x: 55, y: 185 },
+      { id: "cf", icon: "cdn", tone: "aws", label: "CloudFront", sub: "game site", x: 305, y: 120 }
+    ],
+    links: [
+      { id: "l1", from: "bots", to: "cf", gate: "Shield" },
+      { id: "l2", from: "good", to: "cf", gate: "Shield" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", stop: "gate", gate: "deny", text: "A flood of SYN packets hits the site." },
+      { link: "l1", dir: -1, kind: "deny", start: "gate", text: "Shield Standard drops it automatically, at no extra charge." },
+      { link: "l2", dir: 1, kind: "req", gate: "pass", text: "Real players still get through." },
+      { link: "l2", dir: -1, kind: "reply", text: "With Shield Advanced, the Shield Response Team could also help during a bigger attack." }
+    ]
+  },
+  "sec-11": {
+    title: "One policy reaches every account",
+    source: "https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html",
+    h: 240,
+    nodes: [
+      { id: "admin", icon: "account", tone: "aws", label: "FMS admin", sub: "o-a1b2c3d4e5", x: 60, y: 120 },
+      { id: "a1", icon: "account", label: "Member account", sub: "", x: 300, y: 40 },
+      { id: "a2", icon: "account", label: "Member account", sub: "", x: 300, y: 120 },
+      { id: "a3", icon: "account", label: "New account", sub: "just joined", x: 300, y: 200 }
+    ],
+    links: [
+      { id: "l1", from: "admin", to: "a1" },
+      { id: "l2", from: "admin", to: "a2" },
+      { id: "l3", from: "admin", to: "a3" }
+    ],
+    steps: [
+      { link: "l1", dir: 1, kind: "req", text: "The admin sets one policy: this WAF web ACL on every CloudFront distribution." },
+      { link: "l2", dir: 1, kind: "req", text: "Firewall Manager applies it in each member account." },
+      { link: "l3", dir: 1, kind: "req", text: "A new account joins the organization and gets the same protection automatically." }
+    ]
   }
 });
 
