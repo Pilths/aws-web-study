@@ -9,7 +9,9 @@ Works offline after the first load. No build step required.
 aws-SA/
 ├── index.html          # App shell and main script
 ├── data/
-│   └── day1.js         # Day 1 course data (window.DAYS[1])
+│   ├── dayN.js         # Day N course data (window.DAYS[N]): lessons, compare, quiz
+│   ├── dayN-scenes.js  # Animated diagram for every concept (window.SCENES[nodeId])
+│   └── dayN-checks.js  # Two quick-check questions per concept (window.CHECKS[nodeId])
 ├── vendor/
 │   └── tailwind.js     # No longer used by index.html (styles are now plain CSS)
 └── README.md
@@ -49,7 +51,10 @@ Open http://localhost:8080 in your phone's browser. The app is designed for mobi
 
 ## Features
 
-- **Learn** tab — each lesson is a clickable flowchart; tap a box to see its plain explanation, with a Simple / Full switch for the extra detail
+- **Learn** tab — each lesson is a clickable flowchart; tap a box to see one concept: an animated diagram, a real-life picture, the plain explanation and an exam tip, with a Simple / Full switch for the extra detail
+- **Quick check** — two short questions under every concept, answered on the spot with the reason
+- **Review of earlier days** — every quick-check answer comes back later (missed: tomorrow; right: 3, 7, 14, then 30 days). From Day 2 on, each day opens with a 5-question warm-up from earlier days, once per day
+- Days available: Day 1 (IAM, Organizations, KMS, security services), Day 2 (VPC), Day 3 (EC2, EBS, EFS, load balancers, Auto Scaling)
 - **Compare** tab — pick-X-over-Y decision cards with wrong-answer explanations
 - **Quiz** tab — scenario-based multiple-choice questions; wrong answers saved to Weak Spots
 - **Weak Spots** tab — review and retest missed questions; two correct retests in a row clears an item
@@ -59,19 +64,20 @@ Open http://localhost:8080 in your phone's browser. The app is designed for mobi
 
 ## Adding more days
 
-Create `data/day2.js` with the same shape as `day1.js`:
+Create `data/day4.js` with the same shape as `day1.js`:
 
 ```js
 window.DAYS = window.DAYS || {};
-window.DAYS[2] = {
-  day: 2,
+window.DAYS[4] = {
+  day: 4,
   lessons: [ ... ],
   compare: [ ... ],
   quiz: [ ... ]
 };
 ```
 
-Then add `<script src="data/day2.js"></script>` before the main script in `index.html`.
+Add `data/day4-scenes.js` and `data/day4-checks.js` keyed by the same node ids, then add
+the three `<script src="data/day4….js"></script>` tags before the main script in `index.html`.
 
 ## MCP server (Kiro)
 
